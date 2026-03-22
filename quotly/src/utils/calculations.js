@@ -39,8 +39,10 @@ export function calculateGrandTotal(items) {
  * @returns {Object} - Breakdown: { subTotal, taxAmount, grandTotal }
  */
 export function calculateDetailedTotals(quotation) {
-  const subTotalValue = quotation.lineItems.reduce(
-    (sum, item) => sum + (parseFloat(item.qty) || 0) * (parseFloat(item.unitPrice) || 0),
+  // To ensure rounding consistency, we sum the individual line item totals
+  // after they have been rounded to two decimal places.
+  const subTotalValue = (quotation.lineItems || []).reduce(
+    (sum, item) => sum + parseFloat(calculateLineTotal(item)),
     0
   );
 
