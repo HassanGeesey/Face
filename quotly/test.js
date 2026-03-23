@@ -57,6 +57,34 @@ async function runTests() {
   assert.strictEqual(detailed.taxAmount, "18.00");
   assert.strictEqual(detailed.grandTotal, "198.00");
 
+  // Test rounding consistency
+  const roundingQuotation = {
+    ...mockQuotation,
+    lineItems: [
+      { qty: 1, unitPrice: 1.111, description: "Item A" }, // rounds to 1.11
+      { qty: 1, unitPrice: 1.111, description: "Item B" }  // rounds to 1.11
+    ],
+    discount: 0,
+    taxRate: 0
+  };
+  const roundingDetailed = calculateDetailedTotals(roundingQuotation);
+  // 1.11 + 1.11 = 2.22
+  // If it was raw: 1.111 + 1.111 = 2.222 -> 2.22 (same in this case, let's find a better one)
+
+  const roundingQuotation2 = {
+    ...mockQuotation,
+    lineItems: [
+      { qty: 1, unitPrice: 1.125, description: "Item A" }, // rounds to 1.13
+      { qty: 1, unitPrice: 1.125, description: "Item B" }  // rounds to 1.13
+    ],
+    discount: 0,
+    taxRate: 0
+  };
+  const roundingDetailed2 = calculateDetailedTotals(roundingQuotation2);
+  // 1.13 + 1.13 = 2.26
+  // If raw: 1.125 + 1.125 = 2.25
+  assert.strictEqual(roundingDetailed2.subTotal, "2.26", "Subtotal should sum rounded line totals");
+
   // 2. Validation Utility
   console.log("Testing Validation...");
   assert.strictEqual(isValidDate("25/12/2023"), true);
@@ -86,6 +114,15 @@ async function runTests() {
 
   const badCurrency = { ...mockQuotation, currency: 123 };
   assert.ok(validateQuotation(badCurrency).includes("Currency must be a string if provided."), "Currency must be a string");
+
+  const noLandline = { ...mockQuotation, company: { ...mockQuotation.company, landline: "" } };
+  assert.ok(validateQuotation(noLandline).includes("Company landline is required and must be a non-empty string."), "Landline should be required");
+
+  const noMobiles = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [] } };
+  assert.ok(validateQuotation(noMobiles).includes("Company mobiles must be a non-empty array."), "Mobiles should be required");
+
+  const emptyMobile = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [""] } };
+  assert.ok(validateQuotation(emptyMobile).includes("All company mobiles must be non-empty strings."), "Mobile strings should not be empty");
 
   // 3. Storage Service
   console.log("Testing Storage Service...");
