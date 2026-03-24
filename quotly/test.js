@@ -87,6 +87,48 @@ async function runTests() {
   const badCurrency = { ...mockQuotation, currency: 123 };
   assert.ok(validateQuotation(badCurrency).includes("Currency must be a string if provided."), "Currency must be a string");
 
+  const noLandline = { ...mockQuotation, company: { ...mockQuotation.company, landline: "" } };
+  assert.ok(validateQuotation(noLandline).includes("Company landline is required and must be a non-empty string."), "Landline should be required");
+
+  const noMobiles = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [] } };
+  assert.ok(validateQuotation(noMobiles).includes("Company mobiles must be a non-empty array."), "Mobiles should not be empty");
+
+  const emptyMobileInList = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: ["", "123"] } };
+  assert.ok(validateQuotation(emptyMobileInList).some(err => err.includes("Company mobile #1 must be a non-empty string.")), "Mobiles must not contain empty strings");
+
+  const noCustomer = { ...mockQuotation, customer: { name: "" } };
+  assert.ok(validateQuotation(noCustomer).includes("Customer name is required."), "Customer name should be required");
+
+  const noDate = { ...mockQuotation, date: "" };
+  assert.ok(validateQuotation(noDate).includes("Quotation date is missing."), "Date should be required");
+
+  const invalidDate = { ...mockQuotation, date: "32/01/2023" };
+  assert.ok(validateQuotation(invalidDate).includes("Date must be in DD/MM/YYYY format."), "Invalid date should be caught");
+
+  const noLineItems = { ...mockQuotation, lineItems: [] };
+  assert.ok(validateQuotation(noLineItems).includes("Quotation must have at least one line item."), "Line items cannot be empty");
+
+  const invalidLineItem = { ...mockQuotation, lineItems: [{ qty: 0, unitPrice: -1, description: "" }] };
+  const lineItemErrors = validateQuotation(invalidLineItem);
+  assert.ok(lineItemErrors.includes("Item #1 missing description."), "Line item description is required");
+  assert.ok(lineItemErrors.includes("Item #1 must have quantity > 0."), "Line item qty must be > 0");
+  assert.ok(lineItemErrors.includes("Item #1 must have unitPrice >= 0."), "Line item unitPrice must be >= 0");
+
+  // Rounding consistency test
+  console.log("Testing Rounding Consistency...");
+  const roundingQuotation = {
+    ...mockQuotation,
+    lineItems: [
+      { qty: 1, unitPrice: 10.124, description: "Should be 10.12" },
+      { qty: 1, unitPrice: 10.124, description: "Should be 10.12" }
+    ],
+    taxRate: 0,
+    discount: 0
+  };
+  const roundingResult = calculateDetailedTotals(roundingQuotation);
+  // 10.12 + 10.12 = 20.24. If it was (10.124 + 10.124).toFixed(2) it would be 20.25
+  assert.strictEqual(roundingResult.subTotal, "20.24", "Subtotal should sum rounded line totals");
+
   // 3. Storage Service
   console.log("Testing Storage Service...");
   const testId = "test-123";
