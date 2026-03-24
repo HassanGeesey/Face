@@ -43,7 +43,7 @@ export function validateQuotation(quotation) {
   if (!quotation.company) {
     errors.push("Company information is missing.");
   } else {
-    const { name, email, address, logo } = quotation.company;
+    const { name, email, address, logo, mobiles, landline } = quotation.company;
     if (!name?.trim()) errors.push("Company name is required.");
     if (!email?.trim()) errors.push("Company email is required.");
     if (!address?.trim()) errors.push("Company address is required.");
@@ -51,6 +51,20 @@ export function validateQuotation(quotation) {
       errors.push("Company logo URL is required.");
     } else if (!isValidURL(logo)) {
       errors.push("Company logo URL is invalid.");
+    }
+
+    if (typeof landline !== 'string' || !landline.trim()) {
+      errors.push("Company landline is required and must be a non-empty string.");
+    }
+
+    if (!Array.isArray(mobiles) || mobiles.length === 0) {
+      errors.push("Company mobiles must be a non-empty array.");
+    } else {
+      mobiles.forEach((mobile, i) => {
+        if (typeof mobile !== 'string' || !mobile.trim()) {
+          errors.push(`Company mobile #${i + 1} must be a non-empty string.`);
+        }
+      });
     }
   }
 
