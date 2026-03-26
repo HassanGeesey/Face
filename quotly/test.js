@@ -87,6 +87,18 @@ async function runTests() {
   const badCurrency = { ...mockQuotation, currency: 123 };
   assert.ok(validateQuotation(badCurrency).includes("Currency must be a string if provided."), "Currency must be a string");
 
+  const noLandline = { ...mockQuotation, company: { ...mockQuotation.company, landline: "" } };
+  assert.ok(validateQuotation(noLandline).includes("Company landline is required and must be a non-empty string."), "Landline must be non-empty");
+
+  const nullLandline = { ...mockQuotation, company: { ...mockQuotation.company, landline: null } };
+  assert.ok(validateQuotation(nullLandline).includes("Company landline is required and must be a non-empty string."), "Landline must be a string");
+
+  const noMobiles = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [] } };
+  assert.ok(validateQuotation(noMobiles).includes("Company mobiles must be a non-empty array."), "Mobiles array must not be empty");
+
+  const emptyMobile = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [""] } };
+  assert.ok(validateQuotation(emptyMobile).includes("Company mobiles must contain only non-empty strings."), "Mobiles must not contain empty strings");
+
   // 3. Storage Service
   console.log("Testing Storage Service...");
   const testId = "test-123";
