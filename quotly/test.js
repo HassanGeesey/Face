@@ -57,6 +57,20 @@ async function runTests() {
   assert.strictEqual(detailed.taxAmount, "18.00");
   assert.strictEqual(detailed.grandTotal, "198.00");
 
+  // Rounding Consistency Test (1.125 should round to 1.13 in our setup)
+  console.log("Testing Rounding Consistency...");
+  const roundingQuotation = {
+    lineItems: [
+      { qty: 1, unitPrice: 1.125 }, // Total: 1.13
+      { qty: 1, unitPrice: 1.125 }  // Total: 1.13
+    ],
+    taxRate: 0,
+    discount: 0
+  };
+  const roundingResult = calculateDetailedTotals(roundingQuotation);
+  // Subtotal should be 1.13 + 1.13 = 2.26
+  assert.strictEqual(roundingResult.subTotal, "2.26", "Subtotal should sum rounded line items");
+
   // 2. Validation Utility
   console.log("Testing Validation...");
   assert.strictEqual(isValidDate("25/12/2023"), true);
@@ -86,6 +100,15 @@ async function runTests() {
 
   const badCurrency = { ...mockQuotation, currency: 123 };
   assert.ok(validateQuotation(badCurrency).includes("Currency must be a string if provided."), "Currency must be a string");
+
+  const noLandline = { ...mockQuotation, company: { ...mockQuotation.company, landline: "" } };
+  assert.ok(validateQuotation(noLandline).includes("Company landline is required."), "Landline should be required");
+
+  const noMobiles = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [] } };
+  assert.ok(validateQuotation(noMobiles).includes("Company mobiles array is required and cannot be empty."), "Mobiles should be required");
+
+  const emptyMobile = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [""] } };
+  assert.ok(validateQuotation(emptyMobile).includes("Company mobiles cannot contain empty strings."), "Mobile strings cannot be empty");
 
   // 3. Storage Service
   console.log("Testing Storage Service...");
