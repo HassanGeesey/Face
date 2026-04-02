@@ -52,6 +52,16 @@ export function validateQuotation(quotation) {
     } else if (!isValidURL(logo)) {
       errors.push("Company logo URL is invalid.");
     }
+
+    if (typeof quotation.company.landline !== 'string' || !quotation.company.landline.trim()) {
+      errors.push("Company landline is required.");
+    }
+
+    if (!Array.isArray(quotation.company.mobiles) || quotation.company.mobiles.length === 0) {
+      errors.push("At least one company mobile number is required.");
+    } else if (quotation.company.mobiles.some(m => typeof m !== 'string' || !m.trim())) {
+      errors.push("All company mobile numbers must be non-empty strings.");
+    }
   }
 
   // Customer Validation
