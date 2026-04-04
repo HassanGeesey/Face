@@ -87,6 +87,31 @@ async function runTests() {
   const badCurrency = { ...mockQuotation, currency: 123 };
   assert.ok(validateQuotation(badCurrency).includes("Currency must be a string if provided."), "Currency must be a string");
 
+  const noLandline = { ...mockQuotation, company: { ...mockQuotation.company, landline: "" } };
+  assert.ok(validateQuotation(noLandline).includes("Company landline is required and must be a non-empty string."), "Landline is required");
+
+  const noMobiles = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [] } };
+  assert.ok(validateQuotation(noMobiles).includes("Company mobiles must be a non-empty array."), "Mobiles array cannot be empty");
+
+  const emptyMobile = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [""] } };
+  assert.ok(validateQuotation(emptyMobile).includes("Company mobile #1 must be a non-empty string."), "Mobile entries cannot be empty");
+
+  // Rounding Consistency Test
+  console.log("Testing Rounding Consistency...");
+  // 1.125 * 1 = 1.125, which toFixed(2) rounds to 1.13.
+  // Two such items should sum to 2.26, not 2.25 (which would be 1.125 + 1.125 = 2.25).
+  const roundingQuotation = {
+    ...mockQuotation,
+    lineItems: [
+      { qty: 1, unitPrice: 1.125, description: "Rounding Item 1" },
+      { qty: 1, unitPrice: 1.125, description: "Rounding Item 2" }
+    ],
+    taxRate: 0,
+    discount: 0
+  };
+  const roundingResults = calculateDetailedTotals(roundingQuotation);
+  assert.strictEqual(roundingResults.subTotal, "2.26", "Subtotal should be 2.26 due to line-item rounding (1.13 + 1.13)");
+
   // 3. Storage Service
   console.log("Testing Storage Service...");
   const testId = "test-123";

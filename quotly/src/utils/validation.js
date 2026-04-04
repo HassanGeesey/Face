@@ -47,6 +47,18 @@ export function validateQuotation(quotation) {
     if (!name?.trim()) errors.push("Company name is required.");
     if (!email?.trim()) errors.push("Company email is required.");
     if (!address?.trim()) errors.push("Company address is required.");
+    if (typeof quotation.company.landline !== 'string' || !quotation.company.landline.trim()) {
+      errors.push("Company landline is required and must be a non-empty string.");
+    }
+    if (!Array.isArray(quotation.company.mobiles) || quotation.company.mobiles.length === 0) {
+      errors.push("Company mobiles must be a non-empty array.");
+    } else {
+      quotation.company.mobiles.forEach((m, idx) => {
+        if (typeof m !== 'string' || !m.trim()) {
+          errors.push(`Company mobile #${idx + 1} must be a non-empty string.`);
+        }
+      });
+    }
     if (!logo?.trim()) {
       errors.push("Company logo URL is required.");
     } else if (!isValidURL(logo)) {
