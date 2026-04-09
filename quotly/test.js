@@ -1,4 +1,6 @@
 import assert from 'node:assert';
+import { CONFIG } from './src/config.js';
+import { generatePDF } from './src/services/pdfService.js';
 import {
   calculateLineTotal,
   updateLineItemsTotals,
@@ -30,8 +32,8 @@ const mockQuotation = {
     name: "John Doe",
   },
   lineItems: [
-    { qty: 2, unitPrice: 50.00, description: "Item 1" },
-    { qty: 1, unitPrice: 100.00, description: "Item 2" }
+    { qty: 2, unitPrice: 50.00, description: "Item 1", unit: "UNIT" },
+    { qty: 1, unitPrice: 100.00, description: "Item 2", unit: "UNIT" }
   ],
   taxRate: 10,
   discount: 20,
@@ -86,6 +88,35 @@ async function runTests() {
 
   const badCurrency = { ...mockQuotation, currency: 123 };
   assert.ok(validateQuotation(badCurrency).includes("Currency must be a string if provided."), "Currency must be a string");
+
+  const noLandline = { ...mockQuotation, company: { ...mockQuotation.company, landline: "" } };
+  assert.ok(validateQuotation(noLandline).includes("Company landline is required."), "Landline should be required");
+
+  const noMobiles = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [] } };
+  assert.ok(validateQuotation(noMobiles).includes("Company mobiles must be a non-empty array."), "Mobiles should be required");
+
+  const emptyMobile = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [""] } };
+  assert.ok(validateQuotation(emptyMobile).includes("All company mobile numbers must be non-empty strings."), "Empty mobile string should not be allowed");
+
+  const noUnit = { ...mockQuotation, lineItems: [{ qty: 1, unitPrice: 10, description: "No unit" }] };
+  assert.ok(validateQuotation(noUnit).includes("Item #1 missing unit."), "Line item unit should be required");
+
+  // 2b. Rounding Consistency
+  console.log("Testing Rounding Consistency...");
+  // 1.125 * 1 = 1.125 -> rounds to 1.13
+  // If we sum two of these: 1.13 + 1.13 = 2.26
+  // If we sum raw: 1.125 + 1.125 = 2.25
+  const roundingQuotation = {
+    ...mockQuotation,
+    lineItems: [
+      { qty: 1, unitPrice: 1.125, description: "Item 1", unit: "UNIT" },
+      { qty: 1, unitPrice: 1.125, description: "Item 2", unit: "UNIT" }
+    ],
+    taxRate: 0,
+    discount: 0
+  };
+  const roundingTotals = calculateDetailedTotals(roundingQuotation);
+  assert.strictEqual(roundingTotals.subTotal, "2.26", "Subtotal should sum rounded line totals (1.13 + 1.13)");
 
   // 3. Storage Service
   console.log("Testing Storage Service...");
@@ -142,6 +173,31 @@ async function runTests() {
   const tamperedQuotation = { ...mockQuotation, grandTotal: "500.00" };
   const tamperedResult = await quotlyManager(tamperedQuotation, 'C');
   assert.strictEqual(tamperedResult.integrityCheck, false, "Integrity check should fail if totals don't match");
+
+  // 5. PDF Service Template ID Prioritization
+  console.log("Testing PDF Service Template ID Prioritization...");
+  const originalFetch = global.fetch;
+  let capturedUrl = "";
+  global.fetch = async (url) => {
+    capturedUrl = url;
+    return { ok: true, blob: async () => ({}) };
+  };
+
+  try {
+    // 5.1 Default
+    await generatePDF(mockQuotation);
+    assert.ok(capturedUrl.includes(`templateId=${CONFIG.TEMPLATE_ID}`), "Should use default template ID");
+
+    // 5.2 Quotation override
+    await generatePDF({ ...mockQuotation, templateId: "quot-123" });
+    assert.ok(capturedUrl.includes("templateId=quot-123"), "Should use template ID from quotation");
+
+    // 5.3 Options override (highest priority)
+    await generatePDF({ ...mockQuotation, templateId: "quot-123" }, { templateId: "opt-456" });
+    assert.ok(capturedUrl.includes("templateId=opt-456"), "Should use template ID from options");
+  } finally {
+    global.fetch = originalFetch;
+  }
 
   console.log("✅ All tests passed successfully!");
 }

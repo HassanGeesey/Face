@@ -43,10 +43,18 @@ export function validateQuotation(quotation) {
   if (!quotation.company) {
     errors.push("Company information is missing.");
   } else {
-    const { name, email, address, logo } = quotation.company;
+    const { name, email, address, logo, landline, mobiles } = quotation.company;
     if (!name?.trim()) errors.push("Company name is required.");
     if (!email?.trim()) errors.push("Company email is required.");
     if (!address?.trim()) errors.push("Company address is required.");
+    if (!landline?.trim()) errors.push("Company landline is required.");
+
+    if (!Array.isArray(mobiles) || mobiles.length === 0) {
+      errors.push("Company mobiles must be a non-empty array.");
+    } else if (mobiles.some(m => !m?.trim())) {
+      errors.push("All company mobile numbers must be non-empty strings.");
+    }
+
     if (!logo?.trim()) {
       errors.push("Company logo URL is required.");
     } else if (!isValidURL(logo)) {
@@ -73,6 +81,7 @@ export function validateQuotation(quotation) {
     quotation.lineItems.forEach((item, index) => {
       const idxLabel = index + 1;
       if (!item.description?.trim()) errors.push(`Item #${idxLabel} missing description.`);
+      if (!item.unit?.trim()) errors.push(`Item #${idxLabel} missing unit.`);
       if (item.qty <= 0) errors.push(`Item #${idxLabel} must have quantity > 0.`);
       if (item.unitPrice < 0) errors.push(`Item #${idxLabel} must have unitPrice >= 0.`);
     });
