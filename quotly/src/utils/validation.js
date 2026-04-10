@@ -43,7 +43,7 @@ export function validateQuotation(quotation) {
   if (!quotation.company) {
     errors.push("Company information is missing.");
   } else {
-    const { name, email, address, logo } = quotation.company;
+    const { name, email, address, logo, mobiles, landline } = quotation.company;
     if (!name?.trim()) errors.push("Company name is required.");
     if (!email?.trim()) errors.push("Company email is required.");
     if (!address?.trim()) errors.push("Company address is required.");
@@ -51,6 +51,12 @@ export function validateQuotation(quotation) {
       errors.push("Company logo URL is required.");
     } else if (!isValidURL(logo)) {
       errors.push("Company logo URL is invalid.");
+    }
+    if (typeof landline !== 'string' || !landline.trim()) {
+      errors.push("Company landline is required and must be a non-empty string.");
+    }
+    if (!Array.isArray(mobiles) || mobiles.length === 0 || mobiles.some(m => typeof m !== 'string' || !m.trim())) {
+      errors.push("Company mobiles must be a non-empty array of non-empty strings.");
     }
   }
 
@@ -75,6 +81,7 @@ export function validateQuotation(quotation) {
       if (!item.description?.trim()) errors.push(`Item #${idxLabel} missing description.`);
       if (item.qty <= 0) errors.push(`Item #${idxLabel} must have quantity > 0.`);
       if (item.unitPrice < 0) errors.push(`Item #${idxLabel} must have unitPrice >= 0.`);
+      if (!item.unit?.trim()) errors.push(`Item #${idxLabel} must have a non-empty unit string.`);
     });
   }
 
