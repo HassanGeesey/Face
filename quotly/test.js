@@ -30,8 +30,8 @@ const mockQuotation = {
     name: "John Doe",
   },
   lineItems: [
-    { qty: 2, unitPrice: 50.00, description: "Item 1" },
-    { qty: 1, unitPrice: 100.00, description: "Item 2" }
+    { qty: 2, unitPrice: 50.00, description: "Item 1", unit: "UNIT" },
+    { qty: 1, unitPrice: 100.00, description: "Item 2", unit: "UNIT" }
   ],
   taxRate: 10,
   discount: 20,
@@ -46,7 +46,7 @@ async function runTests() {
   assert.strictEqual(calculateLineTotal({ qty: 5, unitPrice: 10.5 }), "52.50");
   assert.strictEqual(calculateLineTotal({ qty: 0, unitPrice: 10 }), "0.00");
 
-  const updatedItems = updateLineItemsTotals([{ qty: 2, unitPrice: 25, description: "Test" }]);
+  const updatedItems = updateLineItemsTotals([{ qty: 2, unitPrice: 25, description: "Test", unit: "UNIT" }]);
   assert.strictEqual(updatedItems[0].no, 1);
   assert.strictEqual(updatedItems[0].total, "50.00");
 
@@ -56,6 +56,19 @@ async function runTests() {
   assert.strictEqual(detailed.subTotal, "200.00");
   assert.strictEqual(detailed.taxAmount, "18.00");
   assert.strictEqual(detailed.grandTotal, "198.00");
+
+  // Rounding consistency test (e.g., 1.125 should round to 1.13)
+  console.log("Testing Rounding Consistency...");
+  const roundingQuotation = {
+    ...mockQuotation,
+    lineItems: [
+      { qty: 1, unitPrice: 1.125, description: "Rounding Test", unit: "UNIT" }
+    ],
+    taxRate: 0,
+    discount: 0
+  };
+  const roundingDetailed = calculateDetailedTotals(roundingQuotation);
+  assert.strictEqual(roundingDetailed.subTotal, "1.13", "1.125 should round to 1.13");
 
   // 2. Validation Utility
   console.log("Testing Validation...");
@@ -86,6 +99,18 @@ async function runTests() {
 
   const badCurrency = { ...mockQuotation, currency: 123 };
   assert.ok(validateQuotation(badCurrency).includes("Currency must be a string if provided."), "Currency must be a string");
+
+  const noLandline = { ...mockQuotation, company: { ...mockQuotation.company, landline: "" } };
+  assert.ok(validateQuotation(noLandline).includes("Company landline is required and must be a non-empty string."), "Landline is required");
+
+  const noMobiles = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [] } };
+  assert.ok(validateQuotation(noMobiles).includes("Company mobiles must be a non-empty array of non-empty strings."), "Mobiles array cannot be empty");
+
+  const emptyMobile = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [""] } };
+  assert.ok(validateQuotation(emptyMobile).includes("Company mobiles must be a non-empty array of non-empty strings."), "Mobiles cannot contain empty strings");
+
+  const noUnit = { ...mockQuotation, lineItems: [{ ...mockQuotation.lineItems[0], unit: "" }] };
+  assert.ok(validateQuotation(noUnit).some(e => e.includes("must have a non-empty unit string.")), "Item unit is required");
 
   // 3. Storage Service
   console.log("Testing Storage Service...");
