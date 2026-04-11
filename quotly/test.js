@@ -7,6 +7,7 @@ import {
 } from './src/utils/calculations.js';
 import { validateQuotation, isValidDate } from './src/utils/validation.js';
 import { quotlyManager } from './src/modes.js';
+import { generatePDF } from './src/services/pdfService.js';
 import {
   saveQuotation,
   getQuotation,
@@ -87,6 +88,15 @@ async function runTests() {
   const badCurrency = { ...mockQuotation, currency: 123 };
   assert.ok(validateQuotation(badCurrency).includes("Currency must be a string if provided."), "Currency must be a string");
 
+  const noLandline = { ...mockQuotation, company: { ...mockQuotation.company, landline: "" } };
+  assert.ok(validateQuotation(noLandline).includes("Company landline is required."), "Landline should be required");
+
+  const noMobiles = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [] } };
+  assert.ok(validateQuotation(noMobiles).includes("Company mobile numbers are required."), "Mobiles should be required");
+
+  const emptyMobile = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [""] } };
+  assert.ok(validateQuotation(emptyMobile).includes("All company mobile numbers must be non-empty strings."), "Empty mobile string should trigger error");
+
   // 3. Storage Service
   console.log("Testing Storage Service...");
   const testId = "test-123";
@@ -142,6 +152,31 @@ async function runTests() {
   const tamperedQuotation = { ...mockQuotation, grandTotal: "500.00" };
   const tamperedResult = await quotlyManager(tamperedQuotation, 'C');
   assert.strictEqual(tamperedResult.integrityCheck, false, "Integrity check should fail if totals don't match");
+
+  // 5. PDF Service Template ID Prioritization
+  console.log("Testing PDF Service Template ID Prioritization...");
+  const originalFetch = global.fetch;
+  let capturedUrl = "";
+  global.fetch = async (url) => {
+    capturedUrl = url;
+    return { ok: true, blob: async () => ({ size: 100 }) };
+  };
+
+  try {
+    // Priority 1: Options
+    await generatePDF(mockQuotation, { templateId: "opt-123" });
+    assert.ok(capturedUrl.includes("templateId=opt-123"), "Should use templateId from options");
+
+    // Priority 2: Quotation
+    await generatePDF({ ...mockQuotation, templateId: "quot-456" });
+    assert.ok(capturedUrl.includes("templateId=quot-456"), "Should use templateId from quotation");
+
+    // Priority 3: Default Config
+    await generatePDF(mockQuotation);
+    assert.ok(capturedUrl.includes("templateId=fa5790d"), "Should use default templateId from config");
+  } finally {
+    global.fetch = originalFetch;
+  }
 
   console.log("✅ All tests passed successfully!");
 }
