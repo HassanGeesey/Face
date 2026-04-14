@@ -57,6 +57,15 @@ async function runTests() {
   assert.strictEqual(detailed.taxAmount, "18.00");
   assert.strictEqual(detailed.grandTotal, "198.00");
 
+  // Testing Rounding Consistency (using 1.125 which rounds to 1.13 in Node.js v22)
+  const roundingQuotation = {
+    lineItems: [
+      { qty: 1, unitPrice: 1.125, description: "Rounding Test" }
+    ]
+  };
+  const roundedDetailed = calculateDetailedTotals(roundingQuotation);
+  assert.strictEqual(roundedDetailed.subTotal, "1.13", "1.125 should round to 1.13");
+
   // 2. Validation Utility
   console.log("Testing Validation...");
   assert.strictEqual(isValidDate("25/12/2023"), true);
@@ -77,6 +86,15 @@ async function runTests() {
 
   const invalidLogo = { ...mockQuotation, company: { ...mockQuotation.company, logo: "not-a-url" } };
   assert.ok(validateQuotation(invalidLogo).includes("Company logo URL is invalid."), "Logo must be a valid URL");
+
+  const noLandline = { ...mockQuotation, company: { ...mockQuotation.company, landline: "" } };
+  assert.ok(validateQuotation(noLandline).includes("Company landline is required."), "Landline should be required");
+
+  const emptyMobiles = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [] } };
+  assert.ok(validateQuotation(emptyMobiles).includes("At least one mobile number is required."), "At least one mobile number is required");
+
+  const blankMobile = { ...mockQuotation, company: { ...mockQuotation.company, mobiles: [" "] } };
+  assert.ok(validateQuotation(blankMobile).includes("All mobile numbers must be non-empty strings."), "All mobile numbers must be non-empty strings");
 
   const negTax = { ...mockQuotation, taxRate: -5 };
   assert.ok(validateQuotation(negTax).includes("Tax rate must be a non-negative number."), "Tax rate must be non-negative");
